@@ -1,0 +1,27 @@
+syntax = "proto3";
+package checker;
+option go_package = "internal/proto/checker";
+
+service CheckService {
+  rpc Check(CheckRequest) returns (CheckResponse);
+  rpc Health(CheckerEmpty) returns (CheckerEmpty);
+}
+
+message CheckRequest {
+  string order_id = 1;
+  bool preflight = 2;
+}
+
+message CheckResponse {
+  bool approved = 1;
+  repeated string reasons = 2;
+  // "risk" | "policy" | ... (any future)
+  string service = 3;
+
+  // reserved for the Ed25519 approvals layer
+  string payload_hash = 4;
+  string signature = 5;
+  string signed_at = 6;
+}
+
+message CheckerEmpty {}

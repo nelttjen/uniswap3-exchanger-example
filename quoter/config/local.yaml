@@ -1,0 +1,31 @@
+app:
+  name: Crypto-Exchange-API
+  port: 55000
+  cors_origins:
+    - "*"
+  cors_headers:
+    - Origin
+    - Content-Type
+    - Accept
+    - Authorization
+
+postgres:
+  host: postgres-db
+  port: 5432
+  user: local_admin
+  database: crypto-exchange
+  ssl_mode: false
+
+services:
+  blockchains:
+    eth-sepolia:
+      api: https://eth-sepolia.g.alchemy.com/v2/{API_KEY}
+      v3_quoter_v2: 0xEd1f6473345F45b75F8179591dd5bA1888cf2FB3
+      v3_factory: 0x0227628f3F023bb0B980b67D528571c95c6DaC1c
+      weth_address: 0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14
+
+    base-sepolia:
+      api: https://base-sepolia.g.alchemy.com/v2/{API_KEY}
+      v3_quoter_v2: 0xC5290058841028F1614F3A6F0F5816cAd0df5E27
+      v3_factory: 0x4752ba5DBc23f44D87826276BF6Fd6b1C372aD24
+      weth_address: 0x4200000000000000000000000000000000000006

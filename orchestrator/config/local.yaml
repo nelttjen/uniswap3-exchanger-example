@@ -1,0 +1,59 @@
+kafka:
+  order_ready_topic: order.ready
+  group_id: orchestrator
+
+pipeline:
+  checker_timeout: 10s
+  reconcile_interval: 3s
+  quote_changed_timeout: 24h
+
+checkers:
+  - name: policy
+    address: localhost:50051
+    active: true
+  - name: risk
+    address: localhost:50052
+    active: true
+
+submitter:
+  address: localhost:50071
+
+wallets:
+  eth-sepolia:
+    eoa:
+      address: "0xbc6AD74a3a2BbE6f01Cd30e4415921a717819217" # signer-a wallet
+      type: eoa
+      threshold: 1
+      signers:
+        - localhost:50061
+    safe:
+      address: "0xbC0822B19577acf3743f4Db136dc64e145787d4d"
+      type: safe
+      threshold: 2
+      signers:
+        - localhost:50066
+        - localhost:50067
+        - localhost:50068
+  base-sepolia:
+    eoa:
+      address: "0xFeAE697ACbD0343e4F56eb460E164E570347f5C4" # signer-b wallet
+      type: eoa
+      threshold: 1
+      signers:
+        - localhost:50062
+    safe:
+      address: "0x0000000000000000000000000000000000000000"#  (owners: signer-c/d/e)
+      type: safe
+      threshold: 2
+      signers:
+        - localhost:50063
+        - localhost:50064
+        - localhost:50065
+
+chain:
+  rpc_urls:
+    eth-sepolia: https://eth-sepolia.g.alchemy.com/v2/{API_KEY}
+    base-sepolia: https://base-sepolia.g.alchemy.com/v2/{API_KEY}
+  weth:
+    eth-sepolia: "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14"
+    base-sepolia: "0x4200000000000000000000000000000000000006"

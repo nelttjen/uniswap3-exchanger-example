@@ -1,0 +1,342 @@
+services:
+  postgres-db:
+    image: postgres:16.14-alpine3.23
+    environment:
+      POSTGRES_USER: admin_local
+      POSTGRES_PASSWORD: admin_local
+      POSTGRES_DB: crypto-exchange
+    volumes:
+    - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    - postgres_data:/var/lib/postgresql/data
+    networks:
+    - postgres-network
+    ports:
+    - "5432:5432"
+  kafka:
+    image: apache/kafka:3.9.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    networks:
+      - services-network
+    ports:
+      - '9094:9094'
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+
+  api:
+    build:
+      context: ../../api
+      dockerfile: Dockerfile
+    networks:
+      - services-network
+      - postgres-network
+    env_file:
+      - ../../.local/.env
+    environment:
+      POSTGRES_HOST: postgres-db
+      CERT_CRT_PATH: /certs/api.crt
+      CERT_KEY_PATH: /certs/api.key
+      CERT_PEM_PATH: /certs/ca.crt
+      QUOTER_CONNECTION_ADDRESS: quoter:55000
+      KAFKA_BROKERS: kafka:9092
+      KAFKA_ORDERS_TOPIC: orders.created
+      KAFKA_ORDER_READY_TOPIC: order.ready
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/api.crt:/certs/api.crt:ro
+      - ./certs/api.key:/certs/api.key:ro
+    ports:
+      - '8000:8000'
+    depends_on:
+      - postgres-db
+      - quoter
+      - kafka
+
+  payments:
+    build:
+      context: ../../payments
+      dockerfile: Dockerfile
+    networks:
+      - services-network
+      - postgres-network
+    env_file:
+      - ../../.local/.env.payments
+    environment:
+      POSTGRES_HOST: postgres-db
+      KAFKA_BROKERS: kafka:9092
+    depends_on:
+      - postgres-db
+      - kafka
+  risk:
+    build:
+      context: ../../risk
+      dockerfile: Dockerfile
+    networks:
+      - services-network
+      - postgres-network
+    env_file:
+      - ../../.local/.env.risk
+    environment:
+      POSTGRES_HOST: postgres-db
+      CERT_CRT_PATH: /certs/risk.crt
+      CERT_KEY_PATH: /certs/risk.key
+      CERT_PEM_PATH: /certs/ca.crt
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/risk.crt:/certs/risk.crt:ro
+      - ./certs/risk.key:/certs/risk.key:ro
+    depends_on:
+      - postgres-db
+
+  policy:
+    build:
+      context: ../../policy
+      dockerfile: Dockerfile
+    networks:
+      - services-network
+      - postgres-network
+    env_file:
+      - ../../.local/.env.policy
+    environment:
+      POSTGRES_HOST: postgres-db
+      CERT_CRT_PATH: /certs/policy.crt
+      CERT_KEY_PATH: /certs/policy.key
+      CERT_PEM_PATH: /certs/ca.crt
+      QUOTER_CONNECTION_ADDRESS: quoter:55000
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/policy.crt:/certs/policy.crt:ro
+      - ./certs/policy.key:/certs/policy.key:ro
+    depends_on:
+      - postgres-db
+      - quoter
+
+  orchestrator:
+    build:
+      context: ../../orchestrator
+      dockerfile: Dockerfile
+    networks:
+      - services-network
+      - postgres-network
+      - signer-network
+    env_file:
+      - ../../.local/.env.orchestrator
+    environment:
+      POSTGRES_HOST: postgres-db
+      KAFKA_BROKERS: kafka:9092
+      CERT_CRT_PATH: /certs/orchestrator.crt
+      CERT_KEY_PATH: /certs/orchestrator.key
+      CERT_PEM_PATH: /certs/ca.crt
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/orchestrator.crt:/certs/orchestrator.crt:ro
+      - ./certs/orchestrator.key:/certs/orchestrator.key:ro
+      - ./orchestrator.docker.yaml:/app/config/local.yaml:ro
+    depends_on:
+      - postgres-db
+      - kafka
+      - policy
+      - risk
+      - signer-a
+      - submitter
+
+  submitter:
+    build:
+      context: ../../submitter
+      dockerfile: Dockerfile
+    networks:
+      - services-network
+      - postgres-network
+    env_file:
+      - ../../.local/.env.submitter
+    environment:
+      POSTGRES_HOST: postgres-db
+      CERT_CRT_PATH: /certs/submitter.crt
+      CERT_KEY_PATH: /certs/submitter.key
+      CERT_PEM_PATH: /certs/ca.crt
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/submitter.crt:/certs/submitter.crt:ro
+      - ./certs/submitter.key:/certs/submitter.key:ro
+    depends_on:
+      - postgres-db
+
+  signer-a:
+    build:
+      context: ../../signer
+      dockerfile: Dockerfile
+    networks:
+      - signer-network
+    env_file:
+      - ../../.local/.env.signer-a
+    environment:
+      CERT_CRT_PATH: /certs/signer-a.crt
+      CERT_KEY_PATH: /certs/signer-a.key
+      CERT_PEM_PATH: /certs/ca.crt
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/signer-a.crt:/certs/signer-a.crt:ro
+      - ./certs/signer-a.key:/certs/signer-a.key:ro
+
+  signer-b:
+    build:
+      context: ../../signer
+      dockerfile: Dockerfile
+    networks:
+      - signer-network
+    env_file:
+      - ../../.local/.env.signer-b
+    environment:
+      CERT_CRT_PATH: /certs/signer-b.crt
+      CERT_KEY_PATH: /certs/signer-b.key
+      CERT_PEM_PATH: /certs/ca.crt
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/signer-b.crt:/certs/signer-b.crt:ro
+      - ./certs/signer-b.key:/certs/signer-b.key:ro
+
+  signer-c:
+    build:
+      context: ../../signer
+      dockerfile: Dockerfile
+    networks:
+      - signer-network
+    env_file:
+      - ../../.local/.env.signer-c
+    environment:
+      CERT_CRT_PATH: /certs/signer-c.crt
+      CERT_KEY_PATH: /certs/signer-c.key
+      CERT_PEM_PATH: /certs/ca.crt
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/signer-c.crt:/certs/signer-c.crt:ro
+      - ./certs/signer-c.key:/certs/signer-c.key:ro
+
+  signer-d:
+    build:
+      context: ../../signer
+      dockerfile: Dockerfile
+    networks:
+      - signer-network
+    env_file:
+      - ../../.local/.env.signer-d
+    environment:
+      CERT_CRT_PATH: /certs/signer-d.crt
+      CERT_KEY_PATH: /certs/signer-d.key
+      CERT_PEM_PATH: /certs/ca.crt
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/signer-d.crt:/certs/signer-d.crt:ro
+      - ./certs/signer-d.key:/certs/signer-d.key:ro
+
+  signer-e:
+    build:
+      context: ../../signer
+      dockerfile: Dockerfile
+    networks:
+      - signer-network
+    env_file:
+      - ../../.local/.env.signer-e
+    environment:
+      CERT_CRT_PATH: /certs/signer-e.crt
+      CERT_KEY_PATH: /certs/signer-e.key
+      CERT_PEM_PATH: /certs/ca.crt
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/signer-e.crt:/certs/signer-e.crt:ro
+      - ./certs/signer-e.key:/certs/signer-e.key:ro
+
+  signer-f:
+    build:
+      context: ../../signer
+      dockerfile: Dockerfile
+    networks:
+      - signer-network
+    env_file:
+      - ../../.local/.env.signer-f
+    environment:
+      CERT_CRT_PATH: /certs/signer-f.crt
+      CERT_KEY_PATH: /certs/signer-f.key
+      CERT_PEM_PATH: /certs/ca.crt
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/signer-f.crt:/certs/signer-f.crt:ro
+      - ./certs/signer-f.key:/certs/signer-f.key:ro
+
+  signer-g:
+    build:
+      context: ../../signer
+      dockerfile: Dockerfile
+    networks:
+      - signer-network
+    env_file:
+      - ../../.local/.env.signer-g
+    environment:
+      CERT_CRT_PATH: /certs/signer-g.crt
+      CERT_KEY_PATH: /certs/signer-g.key
+      CERT_PEM_PATH: /certs/ca.crt
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/signer-g.crt:/certs/signer-g.crt:ro
+      - ./certs/signer-g.key:/certs/signer-g.key:ro
+
+  signer-h:
+    build:
+      context: ../../signer
+      dockerfile: Dockerfile
+    networks:
+      - signer-network
+    env_file:
+      - ../../.local/.env.signer-h
+    environment:
+      CERT_CRT_PATH: /certs/signer-h.crt
+      CERT_KEY_PATH: /certs/signer-h.key
+      CERT_PEM_PATH: /certs/ca.crt
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/signer-h.crt:/certs/signer-h.crt:ro
+      - ./certs/signer-h.key:/certs/signer-h.key:ro
+
+  quoter:
+    build:
+      context: ../../quoter
+      dockerfile: Dockerfile
+    networks:
+    - services-network
+    env_file:
+      - ../../.local/.env.quoter
+    environment:
+      CERT_CRT_PATH: /certs/quoter.crt
+      CERT_KEY_PATH: /certs/quoter.key
+      CERT_PEM_PATH: /certs/ca.crt
+    volumes:
+    - ./certs/ca.crt:/certs/ca.crt:ro
+    - ./certs/quoter.crt:/certs/quoter.crt:ro
+    - ./certs/quoter.key:/certs/quoter.key:ro
+
+
+volumes:
+  postgres_data:
+  kafka_data:
+
+networks:
+  postgres-network:
+    driver: bridge
+
+  services-network:
+    driver: bridge
+
+  signer-network:
+    driver: bridge

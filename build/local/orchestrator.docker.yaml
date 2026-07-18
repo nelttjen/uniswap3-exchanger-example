@@ -1,0 +1,60 @@
+# docker-network topology: mounted over /app/config/local.yaml in compose
+kafka:
+  order_ready_topic: order.ready
+  group_id: orchestrator
+
+pipeline:
+  checker_timeout: 10s
+  reconcile_interval: 30s
+  quote_changed_timeout: 24h
+
+checkers:
+  - name: policy
+    address: policy:50051
+    active: true
+  - name: risk
+    address: risk:50052
+    active: true
+
+submitter:
+  address: submitter:50071
+
+wallets:
+  eth-sepolia:
+    eoa:
+      address: "0x0000000000000000000000000000000000000000"
+      type: eoa
+      threshold: 1
+      signers:
+        - signer-a:50061
+    safe:
+      address: "0x0000000000000000000000000000000000000000"
+      type: safe
+      threshold: 2
+      signers:
+        - signer-f:50066
+        - signer-g:50067
+        - signer-h:50068
+  base-sepolia:
+    eoa:
+      address: "0x0000000000000000000000000000000000000000"
+      type: eoa
+      threshold: 1
+      signers:
+        - signer-b:50062
+    safe:
+      address: "0x0000000000000000000000000000000000000000" # TODO: deployed base Safe
+      type: safe
+      threshold: 2
+      signers:
+        - signer-c:50063
+        - signer-d:50064
+        - signer-e:50065
+
+chain:
+  rpc_urls:
+    eth-sepolia: https://eth-sepolia.g.alchemy.com/v2/{API_KEY}
+    base-sepolia: https://base-sepolia.g.alchemy.com/v2/{API_KEY}
+  weth:
+    eth-sepolia: "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14"
+    base-sepolia: "0x4200000000000000000000000000000000000006"

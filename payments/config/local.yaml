@@ -1,0 +1,23 @@
+kafka:
+  orders_topic: orders.created
+  transactions_topic: payments.transactions
+  order_ready_topic: order.ready
+  group_id: payments
+
+payment:
+  # company wallets that accept user payments, per network AND wallet type;
+  # safe.* must be the deployed Safe contract address once you create one
+  receive_addresses:
+    eth-sepolia:
+      eoa: "0xbc6AD74a3a2BbE6f01Cd30e4415921a717819217" # signer-a
+      safe: "0xbC0822B19577acf3743f4Db136dc64e145787d4d" # TODO: deployed eth-sepolia Safe
+    base-sepolia:
+      eoa: "0xFeAE697ACbD0343e4F56eb460E164E570347f5C4"  # signer-b
+      safe: "0xFeAE697ACbD0343e4F56eb460E164E570347f5C4" # TODO: deployed base-sepolia Safe
+
+scanner:
+  interval: 15s
+  confirmations: 2 # ok for test, in real 20 is better
+  rpc_urls:
+    eth-sepolia: https://eth-sepolia.g.alchemy.com/v2/{API_KEY}
+    base-sepolia: https://base-sepolia.g.alchemy.com/v2/{API_KEY}

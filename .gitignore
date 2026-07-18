@@ -1,0 +1,54 @@
+# ---- Go ----
+# Compiled binaries and plugins
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test binary (go test -c) and coverage output
+*.test
+*.out
+coverage.*
+
+# Build output
+/bin/
+/dist/
+**/__debug_bin*
+
+# go.work IS committed: this is a multi-module workspace and it carries the
+# genproto replace directive the build depends on. Only ignore local overrides.
+go.work.local
+
+# ---- Secrets / local env ----
+# Runtime secrets: per-service private keys, Ed25519 seeds, JWT secrets, RPC keys.
+# The .env.example files stay tracked; real .env files never do.
+.env
+.env.*
+!.env.example
+.local/
+
+# NOTE: build/local/certs/ holds throwaway local mTLS certs used only for
+# testing on Sepolia and is intentionally committed. Real deployment keys and
+# certificates must never be checked in.
+
+# ---- Web (Vite + React) ----
+node_modules/
+web/dist/
+web/.vite/
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ---- IDE / editors ----
+.idea/
+.vscode/
+*.iml
+*.swp
+*~
+
+# ---- OS ----
+.DS_Store
+Thumbs.db

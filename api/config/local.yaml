@@ -1,0 +1,28 @@
+app:
+  name: Crypto-Exchange-API
+  port: 8000
+  cors_origins:
+    - "*"
+  cors_headers:
+    - Origin
+    - Content-Type
+    - Accept
+    - Authorization
+
+services:
+  jwt:
+    version: "1.0.0"
+    auth_timeout: 1h
+    refresh_timeout: 168h
+  otp:
+    validity_duration: 10m
+    rate_limit_duration: 1m
+
+exchange:
+  slippage_max: 5
+  payment_deadline: 1h
+
+connections:
+  quoter:
+    host: quoter
+    port: 55000

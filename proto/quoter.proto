@@ -1,0 +1,27 @@
+syntax = "proto3";
+package quoter;
+option go_package = "internal/proto/quoter";
+
+service QuoterService {
+  rpc GetQuote(QuoteRequest) returns (QuoteResponse);
+  rpc Health(EmptyMessage) returns (EmptyMessage);
+}
+
+message QuoteRequest {
+  string in_token = 1;
+  int32 in_decimals = 2;
+  string out_token = 3;
+  int32 out_decimals = 4;
+  string in_amount = 5;
+  int32 fee_tier = 6;
+  string network = 7;
+}
+
+message QuoteResponse {
+  string out_amount = 1;
+  string price_impact = 2;
+  bool available = 3;
+}
+
+
+message EmptyMessage {}

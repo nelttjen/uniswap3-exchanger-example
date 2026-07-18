@@ -1,0 +1,84 @@
+syntax = "proto3";
+package signer;
+option go_package = "internal/proto/signer";
+
+// Signer is stateless and trusts nobody: it re-derives the payload hash from
+// the payload fields, verifies every required approver's Ed25519 signature
+// over it, checks the transaction params against the payload, and only then
+// signs. It never broadcasts - that's the submitter's job.
+service SignerService {
+  rpc Sign(SignRequest) returns (SignResponse);
+  rpc Health(SignerEmpty) returns (SignerEmpty);
+}
+
+// mirrors the canonical approval payload (pkg/approval.Order)
+message OrderPayload {
+  string order_id = 1;
+  string user_id = 2;
+  string network = 3;
+  string token_in = 4;
+  string token_out = 5;
+  string amount_in = 6;
+  string quote_amount = 7;
+  string payment_amount = 8;
+  string payer_address = 9;
+  string payment_address = 10;
+  string payment_tx_hash = 11;
+}
+
+message Approval {
+  string service = 1; // "policy" | "risk" | ...
+  bool approved = 2;
+  string payload_hash = 3;
+  string signature = 4;
+  string signed_at = 5;
+}
+
+// typed transaction params: the signer rebuilds the calldata itself from
+// these fields - it never signs opaque bytes
+message TxParams {
+  string kind = 1;    // "payout" | "refund" | "swap"
+  string network = 2;
+  string from_address = 3;
+  string to_address = 4; // recipient for payout/refund; ignored for swap (router comes from the signer's own config)
+  string token = 5;      // ERC-20 contract, zero address = native coin
+  string amount_raw = 6; // raw units, decimal string
+  uint64 nonce = 7;      // fixed by the submitter at prepare time
+  string chain_id = 8;
+  uint64 gas_limit = 9;
+  string max_fee_per_gas = 10;          // wei
+  string max_priority_fee_per_gas = 11; // wei
+
+  // swap-only (uniswap v3 exactInputSingle): amount_raw is the swap input
+  string swap_token_out = 12;      // zero address maps to WETH on the signer side
+  string swap_amount_out_min = 13; // raw units: reverts on-chain if the market moved below this
+  int32 swap_fee_tier = 14;
+
+  // safe-only: the wallet is a Safe contract, the signer signs the EIP-712
+  // SafeTxHash with its owner key instead of the raw tx. nonce above is the
+  // SAFE nonce (read from the contract), not an account nonce.
+  string wallet_type = 15;   // "eoa" | "safe"
+  string safe_address = 16;  // the Safe contract this signer is an owner of
+}
+
+message SignRequest {
+  OrderPayload payload = 1;
+  repeated Approval approvals = 2;
+  TxParams tx = 3;
+}
+
+message SignResponse {
+  string signer_id = 1;
+  string tx_hash = 2;   // eoa: known before broadcast; safe: the SafeTxHash
+  string signed_tx = 3; // eoa: hex raw signed tx; safe: empty
+
+  // safe: the owner's ECDSA signature over the SafeTxHash and the exact inner
+  // call the signer built, so the submitter assembles execTransaction identically
+  string owner_address = 4;
+  string signature = 5;     // hex, 65 bytes (v already offset for Safe)
+  string safe_to = 6;       // inner call target
+  string safe_value = 7;    // inner call value, decimal string
+  string safe_data = 8;     // inner call data, hex
+}
+
+message SignerEmpty {}

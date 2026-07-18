@@ -1,0 +1,72 @@
+syntax = "proto3";
+package submitter;
+option go_package = "internal/proto/submitter";
+
+// Submitter is the only service that broadcasts outgoing transactions.
+// Two-phase flow: the orchestrator asks Prepare for the nonce/gas (the
+// submitter owns nonces - the signer is stateless), carries them to the
+// signers, then hands the signed blob to Submit. Submit is idempotent:
+// a write-ahead row in the submissions table is inserted BEFORE broadcast,
+// so a crash between broadcast and record never double-sends (the nonce is
+// the on-chain lock, re-broadcasting the same blob is a no-op).
+service SubmitterService {
+  rpc Prepare(PrepareRequest) returns (PrepareResponse);
+  // dry-run of a signed transaction via eth_call: catches reverts (e.g. the
+  // swap's amountOutMinimum no longer holds) BEFORE burning gas on-chain
+  rpc Simulate(SimulateRequest) returns (SimulateResponse);
+  rpc Submit(SubmitRequest) returns (SubmitResponse);
+  rpc Health(SubmitterEmpty) returns (SubmitterEmpty);
+}
+
+message PrepareRequest {
+  string network = 1;
+  string from_address = 2;
+  string token = 3; // zero address = native transfer, else ERC-20 (gas limit differs)
+  string kind = 4;  // "payout" | "refund" | "swap": picks the gas limit
+  // safe: read the SAFE nonce from this contract instead of the account nonce
+  string wallet_type = 5;   // "eoa" | "safe"
+  string safe_address = 6;
+}
+
+message SimulateRequest {
+  string network = 1;
+  string signed_tx = 2; // hex raw signed transaction
+}
+
+message SimulateResponse {
+  bool ok = 1;
+  string revert_reason = 2; // empty when ok
+}
+
+message PrepareResponse {
+  uint64 nonce = 1; // max(chain pending, live WAL nonce + 1)
+  string chain_id = 2;
+  uint64 gas_limit = 3;
+  string max_fee_per_gas = 4;          // wei
+  string max_priority_fee_per_gas = 5; // wei
+}
+
+message SubmitRequest {
+  // unique per logical action, e.g. "<order_id>-payout-v1": retries reuse it
+  string idempotency_key = 1;
+  string order_id = 2;
+  string kind = 3; // "swap" | "payout" | "refund"
+  string network = 4;
+  string wallet_type = 5; // "eoa" | "safe"
+  string signed_tx = 6;   // eoa: hex raw signed transaction from the signer
+
+  // safe: the submitter builds execTransaction from the inner call and the
+  // collected owner signatures, then sends it from its own executor key
+  string safe_address = 7;
+  string safe_to = 8;         // inner call target
+  string safe_value = 9;      // inner call value, decimal string
+  string safe_data = 10;      // inner call data, hex
+  string safe_signatures = 11; // owner sigs concatenated, sorted by owner address, hex
+}
+
+message SubmitResponse {
+  string tx_hash = 1;
+  string status = 2; // "submitted" | "already_submitted"
+}
+
+message SubmitterEmpty {}

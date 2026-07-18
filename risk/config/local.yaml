@@ -1,0 +1,13 @@
+app:
+  port: 50052
+
+limits:
+  max_orders_per_10min: 30
+  max_day_volume_usdc: 5000000000
+  max_rejected_per_day: 100
+  max_address_month_volume_usdc: 100000000000
+
+# on-chain verification of the payment transaction; {API_KEY} from ALCHEMY_API_KEY env
+rpc_urls:
+  eth-sepolia: https://eth-sepolia.g.alchemy.com/v2/{API_KEY}
+  base-sepolia: https://base-sepolia.g.alchemy.com/v2/{API_KEY}

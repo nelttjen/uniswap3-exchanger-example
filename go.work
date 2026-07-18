@@ -1,0 +1,14 @@
+go 1.25.10
+
+use (
+	./api
+	./orchestrator
+	./payments
+	./policy
+	./quoter
+	./risk
+	./signer
+	./submitter
+)
+
+replace google.golang.org/genproto => google.golang.org/genproto v0.0.0-20260715232425-e75dac1f907d

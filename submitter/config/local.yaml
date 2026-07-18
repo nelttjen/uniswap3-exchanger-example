@@ -1,0 +1,13 @@
+app:
+  port: 50071
+
+submitter:
+  allowed_client_cn: orchestrator
+  watch_interval: 15s
+  gas_limit_native: 21000
+  gas_limit_erc20: 80000
+  gas_limit_swap: 350000
+  gas_limit_safe_exec: 250000
+  rpc_urls:
+    eth-sepolia: https://eth-sepolia.g.alchemy.com/v2/{API_KEY}
+    base-sepolia: https://base-sepolia.g.alchemy.com/v2/{API_KEY}
